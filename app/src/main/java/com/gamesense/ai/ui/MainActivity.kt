@@ -5,53 +5,59 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.lifecycleScope
 import com.gamesense.ai.model.ModelManager
 import com.gamesense.ai.overlay.FloatingHudService
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
     private lateinit var modelManager: ModelManager
-
-    private val filePickerLauncher = registerForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        uri?.let {
-            val fileName = it.lastPathSegment ?: "custom_model.gguf"
-            modelManager.importLocalModel(it, fileName)
-        }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         modelManager = ModelManager(this)
 
         setContent {
-            MaterialTheme {
+            MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = Color(0xFF0F172A)
+                    color = MaterialTheme.colorScheme.background
                 ) {
+                    val filePickerLauncher = rememberLauncherForActivityResult(
+                        contract = ActivityResultContracts.GetContent()
+                    ) { uri: Uri? ->
+                        uri?.let {
+                            lifecycleScope.launch {
+                                val result = modelManager.importLocalModel(it)
+                                if (result.isSuccess) {
+                                    Toast.makeText(this@MainActivity, "Model berhasil ditambahkan!", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(this@MainActivity, "Gagal memuat model: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                    }
+
                     MainScreen(
                         modelManager = modelManager,
                         onStartOverlay = { checkAndStartOverlay() },
-                        onPickLocalModel = {
-                            filePickerLauncher.launch(arrayOf("*/*"))
-                        }
+                        onPickModel = { filePickerLauncher.launch("*/*") }
                     )
                 }
             }
@@ -59,20 +65,23 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun checkAndStartOverlay() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+        if (!Settings.canDrawOverlays(this)) {
             val intent = Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                 Uri.parse("package:$packageName")
             )
             startActivity(intent)
-        } else {
-            val intent = Intent(this, FloatingHudService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(intent)
-            } else {
-                startService(intent)
-            }
+            Toast.makeText(this, "Izinkan jendela melayang (Draw over other apps)", Toast.LENGTH_LONG).show()
+            return
         }
+
+        val serviceIntent = Intent(this, FloatingHudService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(serviceIntent)
+        } else {
+            startService(serviceIntent)
+        }
+        Toast.makeText(this, "GameSense AI Overlay Aktif!", Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -80,10 +89,10 @@ class MainActivity : ComponentActivity() {
 fun MainScreen(
     modelManager: ModelManager,
     onStartOverlay: () -> Unit,
-    onPickLocalModel: () -> Unit
+    onPickModel: () -> Unit
 ) {
-    val models by modelManager.recommendedModels.collectAsState()
-    val activeModelId by modelManager.activeModelId.collectAsState()
+    var selectedModelName by remember { mutableStateOf("Bawaan: Fast Intent Engine (Ringan)") }
+    val availableModels = remember { modelManager.getActiveModels() }
 
     Column(
         modifier = Modifier
@@ -91,81 +100,79 @@ fun MainScreen(
             .padding(16.dp)
     ) {
         Text(
-            text = "GameSense AI Assistant",
-            fontSize = 22.sp,
-            color = Color.White,
-            modifier = Modifier.padding(bottom = 8.dp)
+            text = "GameSense AI",
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = "Asisten Game Overlay & Voice (MLBB, Arena Breakout, Golden Spatula, PUBG)",
-            fontSize = 13.sp,
-            color = Color.Gray,
-            modifier = Modifier.padding(bottom = 20.dp)
+            text = "Asisten Taktis Game: Arena Breakout, MLBB, Golden Spatula, PUBG",
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color.Gray
         )
+
+        Spacer(modifier = Modifier.height(20.dp))
 
         Button(
             onClick = onStartOverlay,
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
         ) {
             Text("Aktifkan Jendela Melayang (Overlay HUD)")
         }
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Pilih Model AI",
-                fontSize = 16.sp,
-                color = Color.White
-            )
-            TextButton(onClick = onPickLocalModel) {
-                Text("+ Upload Model Lokal", color = Color(0xFF38BDF8))
-            }
-        }
+        Text(
+            text = "Pilih Model AI Lokal",
+            style = MaterialTheme.typography.titleMedium
+        )
+        Text(
+            text = "Model aktif: $selectedModelName",
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.LightGray
+        )
 
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Button(
+            onClick = onPickModel,
             modifier = Modifier.fillMaxWidth()
         ) {
-            items(models) { model ->
+            Text("Upload Model dari Perangkat (.gguf)")
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = "Rekomendasi Model Resmi Hugging Face:",
+            style = MaterialTheme.typography.titleSmall
+        )
+
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(modelManager.recommendedModels) { model ->
                 Card(
-                    shape = RoundedCornerShape(8.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (model.id == activeModelId) Color(0xFF1E293B) else Color(0xFF111827)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
+                    Column(modifier = Modifier.padding(12.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(model.name, color = Color.White, fontSize = 14.sp)
-                            if (model.id == activeModelId) {
-                                Text("Aktif", color = Color(0xFF10B981), fontSize = 12.sp)
-                            }
+                            Text(text = model.name, style = MaterialTheme.typography.bodyLarge)
+                            Text(text = "${model.fileSizeMb} MB", style = MaterialTheme.typography.bodySmall, color = Color.Yellow)
                         }
-                        Text(
-                            "Ukuran: ${model.sizeText} | Estimasi RAM: ${model.ramEstimate}",
-                            color = Color.LightGray,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(vertical = 4.dp)
-                        )
+                        Text(text = model.description, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                        Spacer(modifier = Modifier.height(6.dp))
                         Button(
-                            onClick = { modelManager.selectModel(model.id) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (model.id == activeModelId) Color(0xFF334155) else Color(0xFF0284C7)
-                            ),
+                            onClick = { selectedModelName = model.name },
                             modifier = Modifier.align(Alignment.End)
                         ) {
-                            Text(if (model.id == activeModelId) "Terpilih" else "Gunakan")
+                            Text("Pilih Model")
                         }
                     }
                 }
