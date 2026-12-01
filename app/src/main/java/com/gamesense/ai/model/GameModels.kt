@@ -8,37 +8,43 @@ data class GameEvent(
     val timestampMs: Long = System.currentTimeMillis()
 )
 
-enum class GameType {
-    ARENA_BREAKOUT,
-    MOBILE_LEGENDS,
-    GOLDEN_SPATULA,
-    PUBG_MOBILE,
-    UNKNOWN
+enum class GameType(val displayName: String) {
+    DRONEFLAME("Droneflame"),
+    ARENA_BREAKOUT("Arena Breakout"),
+    MOBILE_LEGENDS("Mobile Legends"),
+    GOLDEN_SPATULA("Golden Spatula"),
+    PUBG_MOBILE("PUBG Mobile"),
+    GENERIC_GAME("Semua Game")
 }
 
 enum class EventType {
+    DRONE_THREAT_DETECTED,
+    FULLSCREEN_TACTICAL_QA,
     SAFE_BREACHED,
     ALARM_TRIGGERED,
     OBJECTIVE_TIMER,
     SPELL_COOLDOWN,
     ITEM_RECIPE_QUERY,
     ZONE_WARNING,
+    ECONOMY_ALERT,
     GENERAL_LOG
 }
 
 data class AssistantResponse(
     val spokenMessage: String,
     val logText: String,
-    val priority: Priority = Priority.NORMAL
+    val priority: Priority = Priority.NORMAL,
+    val actionableSuggestion: String = ""
 )
 
 enum class Priority {
     LOW,
     NORMAL,
-    HIGH
+    HIGH,
+    CRITICAL
 }
 
 interface GameAiAssistant {
     fun processEvent(event: GameEvent): AssistantResponse
-    fun processVoiceQuery(query: String, currentGame: GameType): AssistantResponse
+    fun processVoiceQuery(query: String, currentGame: GameType, screenContextText: String = ""): AssistantResponse
 }
