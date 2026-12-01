@@ -12,11 +12,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -29,7 +27,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
-import com.gamesense.ai.model.GameType
 import com.gamesense.ai.model.ModelManager
 import com.gamesense.ai.model.RecommendedModel
 import com.gamesense.ai.overlay.FloatingHudService
@@ -112,7 +109,7 @@ fun CyberMainScreen(
     onPickModel: () -> Unit
 ) {
     var selectedTab by remember { mutableStateOf(0) }
-    val tabs = listOf("Kontrol & Model", "Daftar 10+ Fitur Game", "RAM Governor")
+    val tabs = listOf("Kontrol & Model", "Daftar 12+ Fitur Game", "RAM Governor")
     val ramStatus = remember { modelManager.memoryGovernor.getLiveRamStatus() }
 
     Column(
@@ -120,7 +117,6 @@ fun CyberMainScreen(
             .fillMaxSize()
             .padding(16.dp)
     ) {
-        // Top Cyber Header with GSAI Badge
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -169,7 +165,6 @@ fun CyberMainScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Tab Selector
         TabRow(
             selectedTabIndex = selectedTab,
             containerColor = Color(0xFF0F172A),
@@ -209,7 +204,6 @@ fun TabControlAndModels(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            // Main Action Button - Cyber Style
             Button(
                 onClick = onStartOverlay,
                 modifier = Modifier
@@ -287,7 +281,6 @@ fun ModelCardItem(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(model.name, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
-                // Download Status Badge
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
@@ -329,18 +322,20 @@ fun ModelCardItem(
 @Composable
 fun TabFeaturesCatalog() {
     val supportedFeatures = listOf(
-        Pair("1. Droneflame - Full-Screen Visual Tactical Q&A", "Memindai seluruh layar drone tempur untuk analisis situasi, posisi radar musuh, serta peringatan level bahan bakar/api."),
-        Pair("2. Droneflame - Emergency Evasion Voice Alert", "Komando suara instan 'Darurat/Kabur' langsung memandu rotasi manuver cepat menghindari rudal anti-drone."),
-        Pair("3. Arena Breakout - Armory & Safe Breach Log", "Mendeteksi secara otomatis teks notifikasi pembobolan brankas gudang senjata dan rotasi alarm gedung."),
-        Pair("4. Arena Breakout - Extraction Zone Countdown", "Hitung mundur audio dan notifikasi getar sebelum titik ekstraksi darurat ditutup."),
-        Pair("5. Mobile Legends - Objective Voice Stopwatch", "Bicara 'Lord mati' atau 'Turtle mati', AI otomatis menghitung mundur respawn dan memberi peringatan suara 15 detik sebelumnya."),
-        Pair("6. Mobile Legends - Enemy Spell Cooldown Tracker", "Tap ikon spell musuh (Flicker/Purify) pada HUD melayang untuk menghitung mundur cooldown secara presisi."),
-        Pair("7. Golden Spatula - Voice Recipe Synthesis", "Tanyakan kombinasi item secara lisan (misal 'Pedang sama Bow jadi apa?'), AI membalas suara 'Giant Slayer'."),
-        Pair("8. Golden Spatula - Economy & Interest Threshold", "Peringatan batas akumulasi saldo gold (10/20/30/40/50 gold) menjelang ronde belanja berakhir agar bunga gold maksimal."),
-        Pair("9. PUBG Mobile - Blue Zone Movement Alert", "Peringatan suara hitung mundur pergerakan zona biru menuju safe zone berikutnya."),
-        Pair("10. PUBG Mobile - Airdrop & Supply Logbook", "Mencatat lokasi dan waktu pendaratan airdrop/flare gun dengan peringatan ancaman sniper."),
-        Pair("11. Universal - Smart Push-to-Talk (PTT)", "Tombol suara mikrofon lokal di jendela melayang tanpa bentrok dengan open-mic in-game."),
-        Pair("12. Universal - Dynamic RAM Auto-Throttle", "Menjamin game tidak crash saat menjalankan model AI besar dengan membatasi beban RAM secara dinamis.")
+        Pair("1. DroneFlames - Full-Screen Tactical RTS Vision & Q&A", "Memindai seluruh peta pertempuran RTS Godot Engine: mendeteksi base core, posisi pabrik drone, dan pergerakan swarm unit musuh."),
+        Pair("2. DroneFlames - Base Core & Perimeter Breach Alert", "Peringatan audio darurat instan saat Base Core atau tower pertahanan terluar diserbu oleh unit lawan."),
+        Pair("3. DroneFlames - Energy & Metal Economy Advisor", "Menghitung rasio konsumsi pabrik terhadap produksi generator energi/ekstraktor metal agar produksi drone tidak macet."),
+        Pair("4. DroneFlames - Swarm Wave Early Warning", "Mendeteksi gelombang swarm drone musuh sebelum mencapai batas jarak tembak turret pertahanan."),
+        Pair("5. Arena Breakout - Armory & Safe Breach Log", "Mendeteksi secara otomatis teks notifikasi pembobolan brankas gudang senjata dan rotasi alarm gedung."),
+        Pair("6. Arena Breakout - Extraction Zone Countdown", "Hitung mundur audio dan notifikasi getar sebelum titik ekstraksi darurat ditutup."),
+        Pair("7. Mobile Legends - Objective Voice Stopwatch", "Bicara 'Lord mati' atau 'Turtle mati', AI otomatis menghitung mundur respawn dan memberi peringatan suara 15 detik sebelumnya."),
+        Pair("8. Mobile Legends - Enemy Spell Cooldown Tracker", "Tap ikon spell musuh (Flicker/Purify) pada HUD melayang untuk menghitung mundur cooldown secara presisi."),
+        Pair("9. Golden Spatula - Voice Recipe Synthesis", "Tanyakan kombinasi item secara lisan (misal 'Pedang sama Bow jadi apa?'), AI membalas suara 'Giant Slayer'."),
+        Pair("10. Golden Spatula - Economy & Interest Threshold", "Peringatan batas akumulasi saldo gold (10/20/30/40/50 gold) menjelang ronde belanja berakhir agar bunga gold maksimal."),
+        Pair("11. PUBG Mobile - Blue Zone Movement Warning", "Peringatan suara hitung mundur pergerakan zona biru menuju safe zone berikutnya."),
+        Pair("12. PUBG Mobile - Airdrop & Sniper Threat Alert", "Mencatat lokasi dan waktu pendaratan airdrop/flare gun dengan peringatan ancaman sniper."),
+        Pair("13. Universal - Smart Push-to-Talk (PTT)", "Tombol suara mikrofon lokal di jendela melayang tanpa bentrok dengan open-mic in-game."),
+        Pair("14. Universal - Dynamic RAM Auto-Throttle", "Menjamin game tidak crash saat menjalankan model AI besar dengan membatasi beban RAM secara dinamis.")
     )
 
     LazyColumn(
@@ -349,7 +344,7 @@ fun TabFeaturesCatalog() {
     ) {
         item {
             Text(
-                "Daftar Game & 12+ Kemampuan Taktis GameSense AI:",
+                "Daftar Game & 14 Kemampuan Taktis GameSense AI:",
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
                 color = Color(0xFF38BDF8)
