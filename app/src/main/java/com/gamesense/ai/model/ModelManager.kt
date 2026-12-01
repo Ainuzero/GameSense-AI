@@ -1,6 +1,5 @@
 package com.gamesense.ai.model
 
-import android.app.ActivityManager
 import android.content.Context
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
@@ -16,14 +15,16 @@ data class RecommendedModel(
     val fileSizeMb: Int,
     val requiredRamMb: Int,
     val downloadUrl: String,
-    val description: String
+    val description: String,
+    val isDownloaded: Boolean = false
 )
 
 class ModelManager(private val context: Context) {
 
     private val modelsDir = File(context.filesDir, "models").apply { mkdirs() }
+    val memoryGovernor = DynamicMemoryGovernor(context)
 
-    val recommendedModels = listOf(
+    private val baseRecommendedModels = listOf(
         RecommendedModel(
             id = "smollm2_135m",
             name = "SmolLM2 135M Instruct (Ultra-Light)",
@@ -34,11 +35,11 @@ class ModelManager(private val context: Context) {
         ),
         RecommendedModel(
             id = "qwen25_05b",
-            name = "Qwen2.5 0.5B Instruct (Smart)",
+            name = "Qwen2.5 0.5B Instruct (Smart Balanced)",
             fileSizeMb = 390,
             requiredRamMb = 500,
             downloadUrl = "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf",
-            description = "Pemahaman taktis komando suara bahasa Indonesia yang cerdas."
+            description = "Pemahaman taktis komando suara bahasa Indonesia cerdas & seimbang."
         ),
         RecommendedModel(
             id = "danube3_500m",
@@ -47,6 +48,14 @@ class ModelManager(private val context: Context) {
             requiredRamMb = 480,
             downloadUrl = "https://huggingface.co/h2oai/h2o-danube3-500m-chat-GGUF/resolve/main/h2o-danube3-500m-chat-Q4_K_M.gguf",
             description = "Didesain khusus untuk asisten on-device hemat daya."
+        ),
+        RecommendedModel(
+            id = "qwen25_coder_15b",
+            name = "Qwen2.5 Coder / 1.5B Heavy (Auto-RAM Tuned)",
+            fileSizeMb = 980,
+            requiredRamMb = 1350,
+            downloadUrl = "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+            description = "Model besar dengan penalaran mendalam. Otomatis dioptimalkan RAM-nya."
         )
     )
 
@@ -56,11 +65,11 @@ class ModelManager(private val context: Context) {
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage
 
-    fun checkAvailableMemoryMb(): Long {
-        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val memoryInfo = ActivityManager.MemoryInfo()
-        am.getMemoryInfo(memoryInfo)
-        return memoryInfo.availMem / (1024 * 1024)
+    fun getRecommendedModelsWithStatus(): List<RecommendedModel> {
+        return baseRecommendedModels.map { model ->
+            val targetFile = File(modelsDir, "${model.id}.gguf")
+            model.copy(isDownloaded = targetFile.exists() && targetFile.length() > 0)
+        }
     }
 
     suspend fun importLocalModel(uri: Uri): Result<File> = withContext(Dispatchers.IO) {
@@ -74,17 +83,16 @@ class ModelManager(private val context: Context) {
                 }
             } ?: return@withContext Result.failure(Exception("Gagal membuka file model"))
 
-            val fileSizeMb = targetFile.length() / (1024 * 1024)
-            val availableRamMb = checkAvailableMemoryMb()
-
-            if (fileSizeMb > 600 && availableRamMb < (fileSizeMb * 1.5)) {
-                _errorMessage.value = "Peringatan: Model terlalu besar (${fileSizeMb}MB). RAM tersisa ${availableRamMb}MB. Disarankan model < 400MB agar game tidak lag."
+            val canOptimize = memoryGovernor.optimizeForHeavyModel(targetFile)
+            if (!canOptimize) {
+                _errorMessage.value = "RAM perangkat hampir penuh. Model tetap aktif dalam mode Dynamic Throttle agar game tidak crash."
             }
 
             Result.success(targetFile)
         } catch (e: OutOfMemoryError) {
-            _errorMessage.value = "Memori HP tidak cukup untuk me-load model ini. Otomatis beralih ke Fast Engine."
-            Result.failure(Exception("Out of memory: file model terlalu besar"))
+            memoryGovernor.releaseMemory()
+            _errorMessage.value = "Memori HP tidak cukup. Otomatis beralih ke Fast Engine agar game lancar."
+            Result.failure(Exception("Out of memory: model terlalu besar untuk sisa RAM HP."))
         } catch (e: Exception) {
             Result.failure(e)
         }
