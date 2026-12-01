@@ -4,7 +4,7 @@ class FastIntentEngine : GameAiAssistant {
 
     override fun processEvent(event: GameEvent): AssistantResponse {
         return when (event.gameType) {
-            GameType.DRONEFLAME -> handleDroneflameEvent(event)
+            GameType.DRONEFLAME -> handleDroneFlamesEvent(event)
             GameType.ARENA_BREAKOUT -> handleArenaBreakoutEvent(event)
             GameType.MOBILE_LEGENDS -> handleMlbbEvent(event)
             GameType.GOLDEN_SPATULA -> handleGoldenSpatulaEvent(event)
@@ -17,19 +17,19 @@ class FastIntentEngine : GameAiAssistant {
         val q = query.lowercase().trim()
 
         if (screenContextText.isNotBlank()) {
-            if (q.contains("baca layar") || q.contains("apa yang ada di layar") || q.contains("analisa layar") || q.contains("lihat layar")) {
+            if (q.contains("baca layar") || q.contains("apa yang ada di layar") || q.contains("analisa") || q.contains("lihat layar") || q.contains("cek layar") || q.contains("tanya")) {
                 val preview = screenContextText.take(120).replace("\n", " ")
                 return AssistantResponse(
-                    spokenMessage = "Di layar terdeteksi: $preview",
-                    logText = "[Full-Screen OCR]: $screenContextText",
+                    spokenMessage = "Analisis layar DroneFlames: $preview",
+                    logText = "[Full-Screen Tactical Vision]: $screenContextText",
                     priority = Priority.HIGH,
-                    actionableSuggestion = "Gunakan informasi teks untuk mengambil keputusan taktis."
+                    actionableSuggestion = "Fokus amankan base core dan pantau pergerakan unit drone musuh."
                 )
             }
         }
 
         return when (currentGame) {
-            GameType.DRONEFLAME -> handleDroneflameVoice(q, screenContextText)
+            GameType.DRONEFLAME -> handleDroneFlamesVoice(q, screenContextText)
             GameType.ARENA_BREAKOUT -> handleArenaBreakoutVoice(q)
             GameType.MOBILE_LEGENDS -> handleMlbbVoice(q)
             GameType.GOLDEN_SPATULA -> handleGoldenSpatulaVoice(q)
@@ -42,29 +42,46 @@ class FastIntentEngine : GameAiAssistant {
         }
     }
 
-    private fun handleDroneflameEvent(event: GameEvent): AssistantResponse {
+    // DroneFlames (Real-Time Strategy / Godot Engine) Handlers
+    private fun handleDroneFlamesEvent(event: GameEvent): AssistantResponse {
         val text = event.rawText.lowercase()
         return when {
-            text.contains("flame") || text.contains("fuel") || text.contains("bakar") -> {
-                AssistantResponse("Peringatan, bahan bakar api kritis!", "[Droneflame] Level api/fuel menurun tajam", Priority.HIGH)
+            text.contains("base") || text.contains("core") || text.contains("attack") || text.contains("diserang") -> {
+                AssistantResponse("Waspada, Base Core DroneFlames sedang diserang!", "[DroneFlames Alert] Base Core Under Attack", Priority.CRITICAL)
             }
-            text.contains("missile") || text.contains("rudal") || text.contains("danger") -> {
-                AssistantResponse("Awas rudal anti-drone terkunci!", "[Droneflame] Deteksi rudal musuh mendekat", Priority.CRITICAL)
+            text.contains("energy") || text.contains("metal") || text.contains("resource") || text.contains("low") -> {
+                AssistantResponse("Peringatan, cadangan energi atau metal menipis!", "[DroneFlames Resource] Energy/Metal Critical", Priority.HIGH)
             }
-            else -> AssistantResponse("Status drone diperbarui", "[Droneflame] " + event.rawText, Priority.NORMAL)
+            text.contains("wave") || text.contains("swarm") || text.contains("spawn") -> {
+                AssistantResponse("Gelombang swarm drone musuh mendekat!", "[DroneFlames Swarm] Musuh mendekati perimeter pertahanan", Priority.HIGH)
+            }
+            text.contains("turret") || text.contains("factory") || text.contains("upgrade") -> {
+                AssistantResponse("Upgrade struktur DroneFlames selesai.", "[DroneFlames Build] Struktur berhasil ditingkatkan", Priority.NORMAL)
+            }
+            else -> AssistantResponse("Status medan DroneFlames diperbarui", "[DroneFlames Log] " + event.rawText, Priority.NORMAL)
         }
     }
 
-    private fun handleDroneflameVoice(query: String, screenText: String): AssistantResponse {
+    private fun handleDroneFlamesVoice(query: String, screenText: String): AssistantResponse {
         return when {
-            query.contains("darurat") || query.contains("kabur") -> {
-                AssistantResponse("Nyalakan afterburner dan lakukan rotasi manuver cepat!", "[Droneflame Command] Perintah manuver darurat", Priority.HIGH)
+            query.contains("strategi") || query.contains("saran") || query.contains("apa yang harus") -> {
+                AssistantResponse(
+                    "Prioritaskan bangun generator energi, amankan ekstraktor metal, dan perkuat turret pertahanan anti-swarm di perbatasan base.",
+                    "[DroneFlames Strategy] Rekomendasi pembangunan RTS dan pertahanan perimeter",
+                    Priority.HIGH
+                )
             }
-            query.contains("musuh") || query.contains("target") -> {
-                val targetInfo = if (screenText.isNotBlank()) "Target di area layar terdeteksi." else "Pantau koordinat radar depan."
-                AssistantResponse("Kunci target terdekat. $targetInfo", "[Droneflame Command] Target scanning", Priority.NORMAL)
+            query.contains("musuh") || query.contains("serangan") || query.contains("posisi") -> {
+                val detail = if (screenText.isNotBlank()) "Unit musuh terdeteksi di koordinat visual layar." else "Periksa minimap dan sektor terluar base."
+                AssistantResponse("Peringatan ancaman musuh. $detail Kirim drone tempur untuk bertahan.", "[DroneFlames Defense] Mobilisasi unit drone pertahanan", Priority.HIGH)
             }
-            else -> AssistantResponse("Droneflame taktis aktif. Komando: $query", "[Droneflame Log]: $query")
+            query.contains("sumber daya") || query.contains("metal") || query.contains("energi") -> {
+                AssistantResponse("Pastikan rasio produksi energi lebih tinggi dari konsumsi pabrik drone.", "[DroneFlames Economy] Evaluasi ekonomi sumber daya")
+            }
+            query.contains("serang") || query.contains("rush") || query.contains("counter") -> {
+                AssistantResponse("Kumpulkan swarm drone minimal dua puluh unit sebelum melakukan serangan balik ke markas lawan.", "[DroneFlames Offensive] Perintah formasi penyerangan")
+            }
+            else -> AssistantResponse("Taktik RTS DroneFlames dicatat: $query", "[DroneFlames RTS]: $query")
         }
     }
 
